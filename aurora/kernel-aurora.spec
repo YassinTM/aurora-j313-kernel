@@ -1,4 +1,4 @@
-%global commit ca5ea532b8c9c796e001bb68c7ddf44713127fa8
+%global commit 9177b2d474f8796f237c7429a0770ff55ca6e1cd
 %global krel %{version}-%{release}.aarch64
 %global debug_package %{nil}
 # modules_install signs every module (CONFIG_MODULE_SIG_ALL) after
@@ -14,7 +14,7 @@
 %global ctxr_execmem 1
 Name: kernel-aurora
 Version: 7.3.0
-Release: 48%{?dist}.aurora
+Release: 51%{?dist}.aurora
 Summary: Aurora kernel for Apple Silicon Macs
 License: GPL-2.0-only
 URL: https://github.com/aurora-silicon/linux
@@ -186,6 +186,20 @@ fi
 %{_docdir}/aurora-userpages/
 
 %changelog
+* Wed Dec 02 2026 Ryan Murray <ryan@aurorasilicon.org> - 7.3.0-51
+- Pin aurora-silicon/linux main at 9177b2d4 (merge of linux#3916), the
+  nightly freeze kernel. It carries linux#3886, which reverts linux#3668 and
+  eb64ee5f (they reset the M1 Pro/Max at s2idle), and linux#3907 (the M3
+  G16 GPU binds again).
+  config and fedora.config are unchanged; olddefconfig leaves the new
+  CONFIG_CPU_IDLE_GOV_TEO_DEFAULT unset.
+
+* Wed Dec 02 2026 Aurora Silicon <hey@djdev.me> - 7.3.0-50
+- Pin aurora-silicon/linux main at 6c83a2a6 for Edge qualification.
+
+* Wed Dec 02 2026 Aurora Silicon <hey@djdev.me> - 7.3.0-49
+- Track aurora-silicon/linux main at f53f2fe.
+
 * Tue Dec 01 2026 Ryan Murray <ryan@aurorasilicon.org> - 7.3.0-48
 - Pin aurora-silicon/linux main at ca5ea532 (merge of linux#2673, J713 USB-C
   external display). Adds linux#2962, #3356, #3638, #3677, #3405 and #3689;
