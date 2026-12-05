@@ -5,6 +5,13 @@
 %global krel %{version}-%{release}.aarch64
 %global debug_package %{nil}
 %global _build_id_links none
+# Since Aurora 7.3.0-36, asahi.config turns on the lockdown LSM, which selects
+# CONFIG_MODULE_SIG: modules_install signs every module with a per-build key.
+# As in Aurora's spec, rpm's strip passes stay off so the appended signatures
+# survive, and %%check verifies them.
+%global __brp_strip %{nil}
+%global __brp_strip_comment_note %{nil}
+%global __brp_strip_lto %{nil}
 Name: kernel-aurora-j313
 Version: @VERSION@
 Release: @AURORA_RELEASE@.@J313_RELEASE@%{?dist}.aurora.j313
@@ -19,8 +26,13 @@ Source4: j313.config
 @PATCHES@
 ExclusiveArch: aarch64
 BuildRequires: make gcc gcc-c++ clang llvm lld rust rust-src rustfmt cargo bindgen-cli
-BuildRequires: bc bison flex dtc openssl-devel elfutils-libelf-devel dwarves cpio perl python3 patch
+# openssl (the tool) generates the module signing key.
+BuildRequires: bc bison flex dtc openssl openssl-devel elfutils-libelf-devel dwarves cpio perl python3 patch
 Requires: coreutils kmod dracut grubby update-m1n1
+# apple-avd loads apple/avd-fw-v*.bin. Since Aurora 7.3.0-41 it needs queue
+# ABI 2, which is Aurora's avd-fw 0.1-4 or later (not the avd-fw in Asahi's
+# COPR); aurora-kernel-update takes it from the aurora-mesa repository.
+Requires: avd-fw >= 0.1-4
 Provides: kernel-uname-r = %{krel}
 Provides: installonlypkg(kernel)
 
@@ -58,6 +70,16 @@ cp arch/arm64/boot/dts/apple/*.dtb %{buildroot}/usr/lib/modules/%{krel}/dtb/appl
 cp arch/arm64/boot/dts/apple/*.dtb %{buildroot}/boot/dtb-%{krel}/apple/
 test -s %{buildroot}/boot/dtb-%{krel}/apple/t8103-j313.dtb
 rm -f %{buildroot}/usr/lib/modules/%{krel}/build %{buildroot}/usr/lib/modules/%{krel}/source
+
+%check
+# With module signing on, every installed module must still carry its signature.
+if grep -qx 'CONFIG_MODULE_SIG_ALL=y' .config; then
+  unsigned=$(find %{buildroot}/usr/lib/modules/%{krel} -name '*.ko' -exec sh -c 'tail -c 28 "$1" | grep -q "~Module signature appended~" || echo "$1"' _ {} \; | head -5)
+  if [ -n "$unsigned" ]; then
+    echo "kernel-aurora-j313.spec: unsigned modules: $unsigned" >&2
+    exit 1
+  fi
+fi
 
 %posttrans
 if [ -x /usr/bin/kernel-install ]; then

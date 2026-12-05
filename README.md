@@ -9,11 +9,16 @@ It follows Aurora's own Fedora kernel package
 `packages/kernel-aurora`): same kernel commit, same config, plus:
 
 - `patches/0001`: Force Click deep press becomes a right click.
-- `patches/0002`: BCM4378 Wi-Fi bidirectional RX DMA,
-  [aurora-silicon/linux#926](https://github.com/aurora-silicon/linux/pull/926)
-  (not merged yet). Wi-Fi on this Mac depends on it.
 - `config/j313.config`: `APPLE_SEP` etc. stay modules so `/etc/modprobe.d`
   options (Touch ID identity, `xart_guard`) keep applying.
+- No `aura` (Fedora's m1n1 stays the Stage 2) and no `aurora-userpages`.
+
+The BCM4378 Wi-Fi fix this repo used to carry (#926) went into Aurora as
+[linux#1078](https://github.com/aurora-silicon/linux/pull/1078).
+
+Since Aurora 7.3.0-41 the kernel needs Aurora's `avd-fw` (video decoder
+firmware). `aurora-kernel-update` adds it to the `aurora-mesa` repository's
+`includepkgs` and installs it from there.
 
 ## What runs daily
 
@@ -47,5 +52,6 @@ kernel with, on an Aurora device tree even when the stock kernel updates.
 Two packaged versions are kept; older local builds and the stock kernel
 stay in the GRUB menu until removed by hand.
 
-When #926 is in Aurora's package, this repo can be retired in favour of
-`kernel-aurora` from Aurora's repository.
+What still keeps this repo going: the force-click patch, the modular
+`APPLE_SEP` (Touch ID identity via modprobe options), and Aurora's package
+requiring `aura`, which this Mac doesn't run.

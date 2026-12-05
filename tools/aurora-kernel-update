@@ -73,6 +73,19 @@ if rpm -qlp "$dir/$rpm_name" | grep -qE '/drm/asahi/aurora\.ko' &&
 	exit 1
 fi
 
+# Since Aurora 7.3.0-41 the kernel requires avd-fw (video decoder firmware,
+# queue ABI 2). It must be Aurora's: Asahi's COPR has an unrelated avd-fw.
+if rpm -qp --requires "$dir/$rpm_name" | grep -q '^avd-fw'; then
+	repo=/etc/yum.repos.d/aurora-mesa.repo
+	if [[ -f $repo ]] && ! grep -qE '^includepkgs=.*avd-fw' "$repo"; then
+		sed -i -E 's/^(includepkgs=.*)$/\1,avd-fw/' "$repo"
+		echo "Added avd-fw to includepkgs in $repo"
+	fi
+	dnf -y install --repo aurora-mesa avd-fw
+	[[ $(rpm -q --qf '%{RELEASE}' avd-fw) == *aurora* ]] ||
+		{ echo "avd-fw is not Aurora's build ($(rpm -q avd-fw)); stopping" >&2; exit 1; }
+fi
+
 dnf -y install "$dir/$rpm_name"
 test -s "/boot/vmlinuz-$krel" && test -s "/boot/initramfs-$krel.img"
 [[ $(readlink /boot/dtb) == "dtb-$krel" ]] || { echo "/boot/dtb is $(readlink /boot/dtb), expected dtb-$krel" >&2; exit 1; }
