@@ -40,12 +40,12 @@ if [[ -f $here/12-aurora-dtb-pin.install ]] && ! cmp -s "$here/12-aurora-dtb-pin
 	echo "Updated $hook"
 fi
 forceclick=/etc/modprobe.d/aurora-j313-forceclick.conf
-forceclick_opts='options hid_magicmouse haptic_deep_keycode=273 haptic_deep_strength=96'
+forceclick_opts='options hid_magicmouse haptic_deep_keycode=273'
 if ! grep -qx "$forceclick_opts" "$forceclick" 2>/dev/null; then
 	# Packaged kernels get /etc/kernel/cmdline, which lacks these; as module
 	# options they apply to every kernel (others ignore unknown ones).
 	# No haptic_press: the J313's actuator refuses host mode (patch 0002).
-	# Deep-click pulse strength 96 (0x60) was felt clearly; the default is 55.
+	# Click strengths stay at the driver's macOS-matched defaults.
 	printf '%s\n' '# Force click = right click (patches 0001 and 0002 in aurora-j313-kernel)' \
 		"$forceclick_opts" >"$forceclick"
 	echo "Wrote $forceclick"
