@@ -87,7 +87,9 @@ if [ -x /usr/bin/kernel-install ]; then
 fi
 
 %preun
-if [ "$1" = 0 ] && [ -x /usr/bin/kernel-install ]; then
+# Every removal of this version, as in Fedora's kernel: for an installonly
+# package $1 counts the other versions still installed, so it is rarely 0.
+if [ -x /usr/bin/kernel-install ]; then
   /usr/bin/kernel-install remove %{krel} || :
 fi
 

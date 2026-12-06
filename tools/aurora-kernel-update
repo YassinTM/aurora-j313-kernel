@@ -117,6 +117,22 @@ if (( ${#old[@]} )); then
 	dnf -y remove "${old[@]}"
 fi
 
+# Packages built before 7.3.0-55.4 skipped kernel-install remove when other
+# versions stayed installed, leaving the boot entry, vmlinuz, initramfs and
+# the generated module indexes behind. Clear them for versions no package has
+# (an installed one also always has its vmlinuz there). Not --whatprovides
+# 'kernel-uname-r = <v>': RPM 6 matches no package for it.
+mapfile -t installed < <(rpm -q kernel-aurora-j313 --qf '%{VERSION}-%{RELEASE}.%{ARCH}\n' 2>/dev/null || :)
+for d in /usr/lib/modules/*.aurora.j313.aarch64; do
+	[[ -d $d ]] || continue
+	v=${d##*/}
+	[[ $v == "$(uname -r)" || -e $d/vmlinuz ]] && continue
+	printf '%s\n' "${installed[@]}" | grep -qxF -- "$v" && continue
+	kernel-install remove "$v" || :
+	rm -rf -- "$d"
+	echo "Removed what $v left behind"
+done
+
 echo
 echo "Installed $krel and made it the default. /boot: $(df -h /boot | awk 'NR==2 {print $4}') free."
 echo 'Reboot to use it; the previous kernels are still in the GRUB menu.'
