@@ -86,6 +86,16 @@ if rpm -qp --requires "$dir/$rpm_name" | grep -q '^avd-fw'; then
 		{ echo "avd-fw is not Aurora's build ($(rpm -q avd-fw)); stopping" >&2; exit 1; }
 fi
 
+# Aurora's kernel gives the speaker interlock to speakerguardd v2 by default;
+# speakersafetyd needs amixer to select its interface first (see the file).
+dropin=/etc/systemd/system/speakersafetyd.service.d/50-aurora-j313-interlock.conf
+rpm -q alsa-utils >/dev/null 2>&1 || dnf -y install alsa-utils
+if ! cmp -s "$here/speakersafetyd-interlock.conf" "$dropin"; then
+	install -Dm0644 "$here/speakersafetyd-interlock.conf" "$dropin"
+	systemctl daemon-reload
+	echo "Installed $dropin"
+fi
+
 dnf -y install "$dir/$rpm_name"
 test -s "/boot/vmlinuz-$krel" && test -s "/boot/initramfs-$krel.img"
 [[ $(readlink /boot/dtb) == "dtb-$krel" ]] || { echo "/boot/dtb is $(readlink /boot/dtb), expected dtb-$krel" >&2; exit 1; }

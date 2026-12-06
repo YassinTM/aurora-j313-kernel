@@ -20,6 +20,12 @@ Since Aurora 7.3.0-41 the kernel needs Aurora's `avd-fw` (video decoder
 firmware). `aurora-kernel-update` adds it to the `aurora-mesa` repository's
 `includepkgs` and installs it from there.
 
+Aurora's kernel also gives the speaker interlock to its own speakerguardd v2
+by default, which refuses Fedora's `speakersafetyd` and leaves the speakers
+at a low safe level. `aurora-kernel-update` installs `alsa-utils` and
+`tools/speakersafetyd-interlock.conf`, a `speakersafetyd.service` drop-in
+that selects speakersafetyd's interface before each start.
+
 ## What runs daily
 
 1. **Track**: when Aurora's `kernel-aurora` package moves to a new commit or
