@@ -9,9 +9,10 @@ It follows Aurora's own Fedora kernel package
 `packages/kernel-aurora`): same kernel commit, same config, plus:
 
 - `patches/0001`: Force Click deep press becomes a right click.
-- `patches/0002`: the deep press is detected while the firmware clicks;
-  the J313's actuator refuses host-controlled mode, which Aurora's driver
-  needed for it.
+- `patches/0002`: the deep press is detected while the firmware clicks,
+  and its pulse is played without a mode switch; the J313's actuator
+  refuses host-controlled mode, which Aurora's driver needed for both.
+  Strength: `haptic_deep_strength` (96 in the modprobe options).
 - `config/j313.config`: `APPLE_SEP` etc. stay modules so `/etc/modprobe.d`
   options (Touch ID identity, `xart_guard`) keep applying.
 - No `aura` (Fedora's m1n1 stays the Stage 2) and no `aurora-userpages`.

@@ -1,22 +1,82 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: YassinTM <232429671+YassinTM@users.noreply.github.com>
-Date: Sun, 6 Dec 2026 04:05:00 +0100
-Subject: [PATCH] HID: magicmouse: detect the deep click while the firmware
- clicks
+Date: Sun, 6 Dec 2026 05:40:00 +0100
+Subject: [PATCH] HID: magicmouse: deep click while the firmware clicks
 
 The J313's SPI actuator refuses host-controlled mode (-EOPNOTSUPP), so
 haptic_press turns itself off on the first click, and the deep stage
 was only derived in host mode: the Force Click key never fired. Derive
-it from the summed pressure while the firmware reports the button too,
-without touching the actuator.
+it from the summed pressure while the firmware reports the button too.
+
+The actuator still plays output report 0x53 in device-controlled mode,
+so the deep worker plays the deep-click pulse there without a mode
+switch (haptic_deep_strength etc. apply), on top of the firmware's own
+press click.
 ---
- drivers/hid/hid-magicmouse.c | 22 +++++++++++++++++++---
- 1 file changed, 19 insertions(+), 3 deletions(-)
+ drivers/hid/hid-magicmouse.c |   67 +++++++++++++++++++++++++++++++++++++++---
+ 1 file changed, 63 insertions(+), 4 deletions(-)
 
 diff --git a/drivers/hid/hid-magicmouse.c b/drivers/hid/hid-magicmouse.c
 --- a/drivers/hid/hid-magicmouse.c
 +++ b/drivers/hid/hid-magicmouse.c
-@@ -2606,11 +2606,27 @@
+@@ -2480,13 +2480,55 @@
+ 				 haptic_press_pulses);
+ }
+ 
++/*
++ * A deep click while the firmware owns the click: the J313's SPI actuator
++ * refuses host-controlled mode but still plays output report 0x53, so play
++ * the deep-click pulse without a mode switch, on top of the firmware's own
++ * press click. Not while userspace effects hold host mode.
++ */
++static void magicmouse_firmware_deep_pulses(struct magicmouse_sc *msc)
++{
++	u16 usage = haptic_deep_waveform ? APPLE_HP_WAVEFORMDEEPCLICK & HID_USAGE :
++					   HID_HP_WAVEFORMPRESS & HID_USAGE;
++	struct hid_device *actuator;
++	u8 strength, softness, gap;
++	unsigned int i;
++	int ret;
++
++	guard(mutex)(&msc->haptics->auto_trigger_mutex);
++	if (msc->haptic_suspended ||
++	    READ_ONCE(msc->haptics->mode) == HID_HAPTIC_MODE_HOST)
++		return;
++
++	actuator = magicmouse_get_actuator(msc);
++	if (!actuator)
++		return;
++
++	magicmouse_haptic_waveform(msc, actuator, usage, &strength, &softness);
++	gap = haptic_deep_gap_ms ? haptic_deep_gap_ms : haptic_pulse_gap_ms;
++	for (i = 0; i < haptic_deep_pulses; i++) {
++		ret = magicmouse_taptic_play(msc, actuator, usage, strength,
++					     softness);
++		if (ret) {
++			dev_warn_ratelimited(&msc->hdev->dev,
++					     "deep click waveform failed (%d)\n",
++					     ret);
++			return;
++		}
++		if (i + 1 < haptic_deep_pulses)
++			msleep(gap);
++	}
++}
++
+ static void magicmouse_deep_worker(struct work_struct *ws)
+ {
+ 	struct magicmouse_sc *msc =
+ 		container_of(ws, struct magicmouse_sc, haptic_deep_work);
+ 
+-	if (!haptic_press)
++	if (!haptic_press) {
++		magicmouse_firmware_deep_pulses(msc);
+ 		return;
++	}
+ 
+ 	magicmouse_haptic_pulses(msc, haptic_deep_waveform ?
+ 				 APPLE_HP_WAVEFORMDEEPCLICK & HID_USAGE :
+@@ -2606,11 +2648,28 @@
  	if (!haptic_press && !host_mode) {
  		/* The firmware owns the actuator and reports the button. */
  		msc->haptic_button_down = false;
@@ -25,8 +85,8 @@ diff --git a/drivers/hid/hid-magicmouse.c b/drivers/hid/hid-magicmouse.c
 +		 * The deep stage is still derived here, from the summed pressure
 +		 * while the firmware reports the button, so the Force Click key
 +		 * also works where host mode cannot be taken (the J313's SPI
-+		 * actuator refuses it). The firmware plays no deep-click
-+		 * waveform, and the host leaves the actuator alone.
++		 * actuator refuses it). The deep worker adds the deep-click
++		 * pulse on top of the firmware's own click.
 +		 */
  		if (msc->haptic_deep_down) {
 -			msc->haptic_deep_down = false;
@@ -41,6 +101,7 @@ diff --git a/drivers/hid/hid-magicmouse.c b/drivers/hid/hid-magicmouse.c
 +		} else if (firmware_button && deep_thr && pressure >= deep_thr) {
 +			msc->haptic_deep_down = true;
 +			hid_dbg(msc->hdev, "deep click at pressure %u\n", pressure);
++			queue_work(msc->haptics->wq, &msc->haptic_deep_work);
 +			magicmouse_force_key(msc, true);
  		}
 -		magicmouse_haptic_motion_reset(&msc->haptic_motion);
