@@ -9,6 +9,9 @@ It follows Aurora's own Fedora kernel package
 `packages/kernel-aurora`): same kernel commit, same config, plus:
 
 - `patches/0001`: Force Click deep press becomes a right click.
+- `patches/0002`: the deep press is detected while the firmware clicks;
+  the J313's actuator refuses host-controlled mode, which Aurora's driver
+  needed for it.
 - `config/j313.config`: `APPLE_SEP` etc. stay modules so `/etc/modprobe.d`
   options (Touch ID identity, `xart_guard`) keep applying.
 - No `aura` (Fedora's m1n1 stays the Stage 2) and no `aurora-userpages`.
@@ -17,8 +20,9 @@ The BCM4378 Wi-Fi fix this repo used to carry (#926) went into Aurora as
 [linux#1078](https://github.com/aurora-silicon/linux/pull/1078).
 
 Since Aurora 7.3.0-41 the kernel needs Aurora's `avd-fw` (video decoder
-firmware). `aurora-kernel-update` adds it to the `aurora-mesa` repository's
-`includepkgs` and installs it from there.
+firmware). `aurora-kernel-update` adds it and Aurora's VA-API driver
+`libva-v4l2-request-avd` (no more green video in Chromium and Electron) to
+the `aurora-mesa` repository's `includepkgs` and installs them from there.
 
 Aurora's kernel also gives the speaker interlock to its own speakerguardd v2
 by default, which refuses Fedora's `speakersafetyd` and leaves the speakers

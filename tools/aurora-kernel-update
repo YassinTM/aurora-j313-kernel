@@ -40,11 +40,12 @@ if [[ -f $here/12-aurora-dtb-pin.install ]] && ! cmp -s "$here/12-aurora-dtb-pin
 	echo "Updated $hook"
 fi
 forceclick=/etc/modprobe.d/aurora-j313-forceclick.conf
-if [[ ! -e $forceclick ]]; then
+if ! grep -qx 'options hid_magicmouse haptic_deep_keycode=273' "$forceclick" 2>/dev/null; then
 	# Packaged kernels get /etc/kernel/cmdline, which lacks these; as module
 	# options they apply to every kernel (others ignore unknown ones).
-	printf '%s\n' '# Force click = right click (patch 0001 in aurora-j313-kernel)' \
-		'options hid_magicmouse haptic_deep_keycode=273 haptic_press=1' >"$forceclick"
+	# No haptic_press: the J313's actuator refuses host mode (patch 0002).
+	printf '%s\n' '# Force click = right click (patches 0001 and 0002 in aurora-j313-kernel)' \
+		'options hid_magicmouse haptic_deep_keycode=273' >"$forceclick"
 	echo "Wrote $forceclick"
 fi
 
@@ -75,15 +76,21 @@ fi
 
 # Since Aurora 7.3.0-41 the kernel requires avd-fw (video decoder firmware,
 # queue ABI 2). It must be Aurora's: Asahi's COPR has an unrelated avd-fw.
+# Aurora's VA-API driver for it (libva-v4l2-request-avd) has the fix for
+# solid green video in Chromium and Electron apps.
 if rpm -qp --requires "$dir/$rpm_name" | grep -q '^avd-fw'; then
 	repo=/etc/yum.repos.d/aurora-mesa.repo
-	if [[ -f $repo ]] && ! grep -qE '^includepkgs=.*avd-fw' "$repo"; then
-		sed -i -E 's/^(includepkgs=.*)$/\1,avd-fw/' "$repo"
-		echo "Added avd-fw to includepkgs in $repo"
-	fi
-	dnf -y install --repo aurora-mesa avd-fw
-	[[ $(rpm -q --qf '%{RELEASE}' avd-fw) == *aurora* ]] ||
-		{ echo "avd-fw is not Aurora's build ($(rpm -q avd-fw)); stopping" >&2; exit 1; }
+	for pkg in avd-fw libva-v4l2-request-avd; do
+		if [[ -f $repo ]] && ! grep -qE "^includepkgs=.*$pkg" "$repo"; then
+			sed -i -E "s/^(includepkgs=.*)\$/\\1,$pkg/" "$repo"
+			echo "Added $pkg to includepkgs in $repo"
+		fi
+	done
+	dnf -y install --repo aurora-mesa avd-fw libva-v4l2-request-avd
+	for pkg in avd-fw libva-v4l2-request-avd; do
+		[[ $(rpm -q --qf '%{RELEASE}' "$pkg") == *aurora* ]] ||
+			{ echo "$pkg is not Aurora's build ($(rpm -q "$pkg")); stopping" >&2; exit 1; }
+	done
 fi
 
 # Aurora's kernel gives the speaker interlock to speakerguardd v2 by default;

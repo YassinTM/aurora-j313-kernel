@@ -1,0 +1,51 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: YassinTM <232429671+YassinTM@users.noreply.github.com>
+Date: Sun, 6 Dec 2026 04:05:00 +0100
+Subject: [PATCH] HID: magicmouse: detect the deep click while the firmware
+ clicks
+
+The J313's SPI actuator refuses host-controlled mode (-EOPNOTSUPP), so
+haptic_press turns itself off on the first click, and the deep stage
+was only derived in host mode: the Force Click key never fired. Derive
+it from the summed pressure while the firmware reports the button too,
+without touching the actuator.
+---
+ drivers/hid/hid-magicmouse.c | 22 +++++++++++++++++++---
+ 1 file changed, 19 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/hid/hid-magicmouse.c b/drivers/hid/hid-magicmouse.c
+--- a/drivers/hid/hid-magicmouse.c
++++ b/drivers/hid/hid-magicmouse.c
+@@ -2606,11 +2606,27 @@
+ 	if (!haptic_press && !host_mode) {
+ 		/* The firmware owns the actuator and reports the button. */
+ 		msc->haptic_button_down = false;
++		magicmouse_haptic_motion_reset(&msc->haptic_motion);
++		/*
++		 * The deep stage is still derived here, from the summed pressure
++		 * while the firmware reports the button, so the Force Click key
++		 * also works where host mode cannot be taken (the J313's SPI
++		 * actuator refuses it). The firmware plays no deep-click
++		 * waveform, and the host leaves the actuator alone.
++		 */
+ 		if (msc->haptic_deep_down) {
+-			msc->haptic_deep_down = false;
+-			magicmouse_force_key(msc, false);
++			if (!firmware_button ||
++			    pressure <= min(deep_release_thr, deep_thr)) {
++				msc->haptic_deep_down = false;
++				hid_dbg(msc->hdev, "deep release at pressure %u\n",
++					pressure);
++				magicmouse_force_key(msc, false);
++			}
++		} else if (firmware_button && deep_thr && pressure >= deep_thr) {
++			msc->haptic_deep_down = true;
++			hid_dbg(msc->hdev, "deep click at pressure %u\n", pressure);
++			magicmouse_force_key(msc, true);
+ 		}
+-		magicmouse_haptic_motion_reset(&msc->haptic_motion);
+ 		return firmware_button;
+ 	}
+ 
+-- 
+2.56.0
