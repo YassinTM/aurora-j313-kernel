@@ -26,11 +26,17 @@ firmware). `aurora-kernel-update` adds it and Aurora's VA-API driver
 `libva-v4l2-request-avd` (no more green video in Chromium and Electron) to
 the `aurora-mesa` repository's `includepkgs` and installs them from there.
 
-Aurora's kernel also gives the speaker interlock to its own speakerguardd v2
-by default, which refuses Fedora's `speakersafetyd` and leaves the speakers
-at a low safe level. `aurora-kernel-update` installs `alsa-utils` and
-`tools/speakersafetyd-interlock.conf`, a `speakersafetyd.service` drop-in
-that selects speakersafetyd's interface before each start.
+Speakers: since 2026-12-07 this Mac runs Aurora's speaker stack
+(`speakerguardd-v2`, `aurora-audio`, `aurora-speaker-upgrade`, and Aurora's
+PipeWire, all from the `aurora-mesa` repository's `includepkgs`). It uses
+the J313's own tuning from Apple's macOS 27.2 restore image (AID4; it does
+not select by speaker ID, so Fedora's m1n1 is enough). Aurora's kernel gives
+the speaker interlock to speakerguardd v2 by default, which refuses Fedora's
+`speakersafetyd`. If speakersafetyd ever runs them again
+(`aurora-speaker-stack select speakersafetyd`), `aurora-kernel-update`
+installs `tools/speakersafetyd-interlock.conf`, a drop-in that selects its
+interface before each start; while speakerguardd v2 is installed it
+removes that drop-in.
 
 ## What runs daily
 

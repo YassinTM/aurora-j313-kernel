@@ -95,14 +95,24 @@ if rpm -qp --requires "$dir/$rpm_name" | grep -q '^avd-fw'; then
 	done
 fi
 
-# Aurora's kernel gives the speaker interlock to speakerguardd v2 by default;
-# speakersafetyd needs amixer to select its interface first (see the file).
+# Aurora's kernel gives the speaker interlock to speakerguardd v2 by default.
+# With Aurora's speaker stack (speakerguardd-v2, aurora-audio: Apple's own
+# tuning) that is what runs the speakers. Only while Fedora's speakersafetyd
+# does, it needs amixer to select its interface first (see the file).
 dropin=/etc/systemd/system/speakersafetyd.service.d/50-aurora-j313-interlock.conf
-rpm -q alsa-utils >/dev/null 2>&1 || dnf -y install alsa-utils
-if ! cmp -s "$here/speakersafetyd-interlock.conf" "$dropin"; then
-	install -Dm0644 "$here/speakersafetyd-interlock.conf" "$dropin"
-	systemctl daemon-reload
-	echo "Installed $dropin"
+if rpm -q speakerguardd-v2 >/dev/null 2>&1; then
+	if [[ -e $dropin ]]; then
+		rm -f "$dropin"
+		systemctl daemon-reload
+		echo "Removed $dropin: speakerguardd v2 runs the speakers"
+	fi
+else
+	rpm -q alsa-utils >/dev/null 2>&1 || dnf -y install alsa-utils
+	if ! cmp -s "$here/speakersafetyd-interlock.conf" "$dropin"; then
+		install -Dm0644 "$here/speakersafetyd-interlock.conf" "$dropin"
+		systemctl daemon-reload
+		echo "Installed $dropin"
+	fi
 fi
 
 dnf -y install "$dir/$rpm_name"
