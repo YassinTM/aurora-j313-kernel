@@ -1,7 +1,7 @@
 {
   "version": "7.3.0",
-  "aurora_release": "78",
-  "kernel_commit": "9e644d8c8d067413fb42a91ca4613e436794a53e",
-  "kernel_sha256": "0dce11e590f763f912c374e98b0d901f2bba870bb45738ee108fbd184ce828b2",
-  "fedora_aurora_commit": "1d5ee3d920868d0f9c1cd688b27fc218dc5fbabd"
+  "aurora_release": "80",
+  "kernel_commit": "14684aee7579824f311c42ad54018e6d62ac089a",
+  "kernel_sha256": "c9579636cb5078f130f4931e3b19d16ca4c1652631ed48ad570a30cdabee404e",
+  "fedora_aurora_commit": "9a9ffc548b1737c8126ad33f0b2c04ac5c4f46db"
 }
